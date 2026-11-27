@@ -19,7 +19,7 @@ Every question a tool could answer is a failure. Before the first question:
 
 1. Find the current state: the files, modules, and services the change touches. Use `scout` for unfamiliar areas.
 2. Map every consumer of what changes, including systems the user does not name: callers, config, deploy files, and other services that read or write the same state. Search the organization's other repos for the store's key prefixes, table names, queue or exchange names, and the message shapes you plan to add (`gh search code` or local checkouts). An existing producer of a planned message shape is a contract collision.
-3. For each piece of data involved, classify where its truth lives: **a cache of a source**, **the only copy**, or **written by another system**. Each class needs its own migration or cutover rule; sorting by feature or by item hides this.
+3. For each piece of data involved, classify where its truth lives: **a cache of a source**, **the only copy**, or **written by another system**. Each class needs its own migration or cutover rule; sorting by feature or by item hides this. When the spec writes data into an existing store, read that store's write guards (validation, format and size limits) and check that the planned values pass them.
 4. Record facts with `path:line`. Anything you cannot verify is `[INFERENCE]`.
 
 Present the verified inventory at the start of round 1, not guesses.

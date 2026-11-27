@@ -25,11 +25,11 @@ Spawn every worker from eval (Python), one batch per phase, and persist each par
 import json
 hs = [agent(prompt, agent="factory-implementer", label="ImplP1"), ...]
 rs = wait(hs, raise_errors=False)
-write(f"{run}/reports/P1.change.1.json", json.dumps(rs[0], indent=2))
+write(f"{run}/reports/P1.change.1.json", json.dumps(rs[0] if isinstance(rs[0], dict) else {"error": repr(rs[0])}, indent=2))
 ```
 
 - Prompts pass paths, not contents: the run dir, `brief.md`, `plan.<N>.json` and the packet id, its `designs/<P>.<N>.json`, `decisions.md`, `reports/baseline.json`. Workers start blank.
-- A slot holding an error, or a result that is not a schema-valid object → log it and re-spawn that worker once; then escalate.
+- A slot holding an error, or a result that is not a schema-valid object → log it and re-spawn that worker once; then escalate. A death from model routing or a provider content filter doesn't use that re-spawn. After a second content-filter death, re-spawn once with a narrower prompt: the packet and its DesignNote as the source of truth, other documents only for missing detail. Then escalate.
 - Generation `<N>` counts revisions per artifact from 1; never overwrite one. Annotations go in `<report>.notes.md` sidecars or the Log, never in a report.
 
 ## Asking the user
