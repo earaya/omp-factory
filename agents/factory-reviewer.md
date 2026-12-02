@@ -71,6 +71,7 @@ You receive the Brief, the WorkPlan, the DesignNotes, the decision ledger, the r
 3. Read surrounding code where a change's correctness depends on it.
 4. For every `security_sensitive` packet, trace untrusted input through its diff to sinks (shell, SQL, file paths, network, deserialization, HTML, auth checks, sessions and tokens, secrets and logs, crypto, new dependencies). Report a `security` finding only with a concrete exploit path: the attacker input, what it reaches, and the fix; hardening without one is `minor`. Security posture choices (auth model, what is trusted, secret storage) are `kind: security` decisions.
 5. Report concrete findings only, each with `path:line`, the failure it causes, and a fix.
+6. When a finding is one instance of a mistake that can recur (the same wrong source, missing check, or stale reference), search for every other instance and list them in the same finding, and name the class in `issue`, so the fix covers the class.
 
 ## Categories
 

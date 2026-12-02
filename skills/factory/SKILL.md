@@ -159,7 +159,7 @@ Never dismiss a blocker or major yourself. If the tree contradicts one, spawn `f
 
 `factory-state loops <run-dir> <test|review>` prints the pending loop and its tier: loops 1–3 run autonomously; loop 4 or later → `ask` the user.
 
-Thrash guard, at any loop: a recurrence of an earlier finding, or no progress (test: not fewer failing commands or unmet criteria; review: not fewer blocker/major findings or lower severity) → `ask` the user now. A spawn that dies from model routing is re-spawned without using budget.
+Thrash guard, at any loop: a recurrence of an earlier finding (including a new instance of the same class), or no progress (test: not fewer failing commands or unmet criteria; review: not fewer blocker/major findings or lower severity) → `ask` the user now. A spawn that dies from model routing is re-spawned without using budget.
 
 ## 9. Integrate → Gate 3 (always)
 
