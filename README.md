@@ -43,6 +43,8 @@ Subagents run headless and cannot ask you anything. Only the main session can ra
 
 Generated files (lockfiles, codegen) are never in `owns` or `shares`. Shared types and signatures go in a wave-0 `contract` packet that others depend on. `factory-state.ts validate` checks these rules; `waves` orders the packets. A task too large for one run goes to `factory-spec`, which splits it into several runs, each shippable on its own.
 
+Each implementer runs in its own copy-on-write checkout (omp task isolation), so parallel packets never see each other's half-finished edits or test runs. omp applies each packet's patch to the shared checkout when the implementer yields. A patch that conflicts with one applied earlier is preserved, and the coordinator re-runs that packet once on the merged tree. Sharers and requesters of one file are still serialized, because their edits would overlap.
+
 ## Layout
 
 | Path | Purpose |
@@ -64,6 +66,7 @@ Generated files (lockfiles, codegen) are never in `owns` or `shares`. Shared typ
 - [oh-my-pi](https://github.com/can1357/oh-my-pi) (`omp`) installed and configured with at least one model provider.
 - `git`. The coordinator creates a `factory/<slug>` branch in the target repo and refuses to start on a dirty working tree.
 - Models resolve from your OMP model roles: planner, designer, implementer and tester fall back to `@default`; the reviewer to `@advisor` (a different family on purpose). Optional `@factory_plan/impl/test/review` roles override a phase without code changes (see `config/config.example.yml`).
+- Task isolation on: `task.isolation.enabled: true` with `apply: true` and `merge: patch` (see `config/config.example.yml`). Pre-flight offers a session-only switch when it is off.
 - Recommended: the omp advisor (`omp://advisor-watchdog.md`). Its `<advisory>` notes are what the playbook calls advisories; across five real runs, 17 were adopted, several correcting a plan or design before implementation. Without it the factory runs unchanged and logs no advisories.
 - No other runtime: the scripts and tests run on omp's bundled Bun (a standalone [Bun](https://bun.sh) also works).
 
@@ -95,7 +98,9 @@ To specialize a role for one repo, add `.omp/agents/factory-tester.md` (or anoth
 /skill:factory-retro <run-dir>...
 ```
 
-Each run's artifacts go in `.factory/runs/<slug>/` inside the target repo. The coordinator adds `.factory/` to `.git/info/exclude`, so the run directory stays untracked without editing `.gitignore`. Watch and steer workers live from Agent Hub (`Alt+A`).
+Each run's artifacts go in `.factory/runs/<slug>/` inside the target repo. The coordinator adds `.factory/` to `.git/info/exclude`, so the run directory stays untracked without editing `.gitignore`. Watch and steer workers live from Agent Hub (`Alt+A`). Ask about a running factory with `/btw <question>`: the answer stays out of the coordinator's context.
+
+To run a second factory run in the same repo, start its session in a worktree (`/wt` in a fresh session, or `git worktree add` and launch omp there). The run directory lives inside that worktree: copy `.factory/runs/<slug>/` back to the main checkout before removing the worktree, or retro and the report lose it.
 
 After a run, `/skill:factory-retro` turns one or more run directories into proposed changes to this factory or to the target repo's `.omp/RULES.md`. Nothing is edited until you accept a proposal.
 

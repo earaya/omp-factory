@@ -23,7 +23,7 @@ Spawn every worker from eval (Python), one batch per phase, and persist each par
 
 ```python
 import json
-hs = [agent(prompt, agent="factory-implementer", label="ImplP1"), ...]
+hs = [agent(prompt, agent="factory-implementer", label="ImplP1", isolated=True), ...]
 rs = wait(hs, raise_errors=False)
 write(f"{run}/reports/P1.change.1.json", json.dumps(rs[0] if isinstance(rs[0], dict) else {"error": repr(rs[0])}, indent=2))
 ```
@@ -31,6 +31,7 @@ write(f"{run}/reports/P1.change.1.json", json.dumps(rs[0] if isinstance(rs[0], d
 - Prompts pass paths, not contents: the run dir, `brief.md`, `plan.<N>.json` and the packet id, its `designs/<P>.<N>.json`, `decisions.md`, `reports/baseline.json`. Workers start blank.
 - A slot holding an error, or a result that is not a schema-valid object → log it and re-spawn that worker once; then escalate. A death from model routing or a provider content filter doesn't use that re-spawn. After a second content-filter death, re-spawn once with a narrower prompt: the packet and its DesignNote as the source of truth, other documents only for missing detail. Then escalate.
 - Generation `<N>` counts revisions per artifact from 1; never overwrite one. Annotations go in `<report>.notes.md` sidecars or the Log, never in a report.
+- Every `factory-implementer` spawn passes `isolated=True`: it works in a private copy-on-write checkout of the current tree, and OMP applies its patch to the shared checkout when it yields. Other agents run in the shared checkout.
 
 ## Asking the user
 
@@ -87,8 +88,9 @@ Answers:
 7. **Pre-flight models before any long-running step.**
    1. Resolve every agent's `model:` chain: its `@factory_*` role if configured, else `@default` (planner, designer, implementer, tester) or `@advisor` (reviewer), from `cfg://modelRoles` or `~/.omp/agent/config.yml`. Record agent → model in `reports/preflight.json`.
    2. The reviewer's model must be a different family from the implementer's (not two `claude-*`, not two `openai-gpt-*`). Same family → `ask`.
-   3. Smoke, in one batch, every agent whose resolved model differs from yours: told to edit nothing and yield the smallest schema-valid report. A `yield` is a tool call, and tool calls are what fail: a gateway can answer plain chat and still 4xx every request that carries tools. Pass = the yield validates and `git status --porcelain` is unchanged. Persist each result and raw error.
-   4. Any failure → `ask` with the agent → model table and the raw errors: stop / switch the failing role to a named model and re-smoke / proceed anyway. A switch is a session-only `cfg://modelRoles/<role>` write, persisted only when the user ticks "save". Re-smokes consume no fix-loop budget.
+   3. `cfg://task/isolation` must show `enabled: true`, `apply: true`, `merge: patch`. Otherwise `ask`: enable them (preselected; a session-only write, persisted only when the user ticks "save") / stop. Implementers never run without isolation.
+   4. Smoke, in one batch, every agent whose resolved model differs from yours, plus `factory-implementer` always, spawned with `isolated=True` so isolation is proven before any wave: each told to edit nothing and yield the smallest schema-valid report. A `yield` is a tool call, and tool calls are what fail: a gateway can answer plain chat and still 4xx every request that carries tools. Pass = the yield validates and `git status --porcelain` is unchanged. Persist each result and raw error.
+   5. Any failure → `ask` with the agent → model table and the raw errors: stop / switch the failing role to a named model and re-smoke / proceed anyway. A switch is a session-only `cfg://modelRoles/<role>` write, persisted only when the user ticks "save". A failed isolation smoke offers only stop or re-smoke. Re-smokes consume no fix-loop budget.
 
    Nothing below starts until pre-flight passes or the user proceeds.
 8. **Baseline.** Run every check in `RULES.md` (build, lint, typecheck, the Test command exactly as given) on `base`; rerun each failing check once. A failure is preexisting only if it fails both times; one that passes the second time is flaky, named in the `run.md` Log. Persist command, result, and failing test names to `reports/baseline.json`. Every later verdict is relative to it: a failure already present is not the run's failure. Show a non-green baseline at Gate 1.
@@ -127,10 +129,11 @@ When the run came from a `factory-spec` roadmap, also append every user-decided 
 ## 6. Implement
 
 1. Run branch: if the user names an existing branch to integrate on, stay on it and record it as the Run branch; otherwise `git switch -c factory/<slug>` from `base`.
-2. `factory-state waves <run-dir>/plan.<N>.json` prints the waves. Packets share one checkout.
+2. `factory-state waves <run-dir>/plan.<N>.json` prints the waves. Each implementer starts from the shared checkout as it is at spawn (base plus earlier waves) and sees none of its wave siblings' changes.
 3. Before each wave: `factory-state snapshot <run-dir> <N>`.
 4. Spawn one `factory-implementer` per wave packet in one batch, each with its packet, DesignNote, affecting ledger decisions, baseline, and Brief.
 5. Persist each ChangeReport to `reports/<packet>.change.<N>.json`. `blocked` → its decision goes to a Gate-2-style `ask`, then re-spawn. `partial` → re-spawn once with the gap named; then escalate.
+   A slot holding an error that says `isolated apply failed` is not a death: the packet's patch conflicted with one applied earlier. Persist `json.loads(h.output())` as its ChangeReport and the preserved patch path from the error in its `.notes.md` sidecar. After the rest of the wave is integrated, re-spawn that packet once on the merged tree with the prior ChangeReport attached; a second conflict escalates.
 6. Integrate the wave:
    - route the wave's ChangeReport `decisions[]` by §5 before the next wave starts;
    - `factory-state changed <run-dir> <N>` lists the paths the wave touched; each must be in a wave packet's `owns`/`shares`/`requests`, a reported test file, or a "Generated" entry. Anything else is a defect: re-assign or revert only with the user's approval;

@@ -16,3 +16,9 @@ task:
   agentSoftRequestBudget:
     factory-implementer: 300
     factory-tester: 250
+  isolation:                 # required: each factory-implementer runs in its own copy-on-write checkout
+    enabled: true
+    apply: true
+    merge: patch             # branch mode commits each packet on HEAD; nothing may be committed before Gate 3
+  # agentAdvisor:            # optional: live advisor on implementer subagents (reviews every turn; extra cost)
+  #   factory-implementer: "on"
