@@ -83,6 +83,7 @@ Answers:
 4. Record `base` = `git rev-parse HEAD` and the current branch in `run.md` (from `templates/run.md`).
 5. `git config user.name` and `git config user.email` must both print a value; otherwise ask for them at Gate 1, since Gate 3 commits.
 6. Read `<root>/.omp/RULES.md`. Missing or without build/test commands → draft one from `templates/RULES.md` using what the repo shows (package.json scripts, Makefile, pyproject, CI config) and show it at Gate 1. Subagents see `RULES.md`, not `AGENTS.md`, so repo commands must live there.
+   If `RULES.md` has a `## Secrets` section, check that `op vault list` succeeds before the baseline. It prompts the user for Touch ID once per terminal session; a subagent's `op run` may prompt again. Missing items or fields go to Gate 1. Secret values never enter the run dir, reports, `decisions[]` or `ask` forms.
 7. **Pre-flight models before any long-running step.**
    1. Resolve every agent's `model:` chain: its `@factory_*` role if configured, else `@default` (planner, designer, implementer, tester) or `@advisor` (reviewer), from `cfg://modelRoles` or `~/.omp/agent/config.yml`. Record agent → model in `reports/preflight.json`.
    2. The reviewer's model must be a different family from the implementer's (not two `claude-*`, not two `openai-gpt-*`). Same family → `ask`.

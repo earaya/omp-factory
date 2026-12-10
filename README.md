@@ -81,6 +81,8 @@ Optionally, merge `config/config.example.yml` into `~/.omp/agent/config.yml`.
 
 Each repo needs a short `.omp/RULES.md` that lists its build, test and lint commands and its generated files (see `skills/factory/templates/RULES.md`). If the file is missing, the coordinator drafts one and shows it to you at Gate 1. This repo dogfoods its own `.omp/RULES.md` at the root.
 
+Repos whose commands need secrets add a `## Secrets` section (also in the template). Values live in the 1Password vault `agents` as `<repo>-<purpose>` items, the repo commits only `op://agents/...` references in `.env.example`, and commands run as `op run --env-file=.env.example -- <cmd>`. This needs the 1Password CLI (`brew install --cask 1password-cli`) with **Settings → Developer → Integrate with 1Password CLI** turned on in the 1Password app. Each terminal session asks for Touch ID once, so the coordinator checks `op vault list` before the baseline.
+
 What omp subagents receive (smoke-tested on omp 18.22.2): `.omp/RULES.md`, and `.agents/rules/*.md` files with `alwaysApply: true` frontmatter. They do not receive `AGENTS.md`, `.agents/AGENTS.md`, or `.agents/RULES.md`, and `@path` imports inside a rule are not expanded. Repo commands must therefore live in one of the two files subagents receive.
 
 To specialize a role for one repo, add `.omp/agents/factory-tester.md` (or another role) to that repo. Project agents override user agents of the same name.
